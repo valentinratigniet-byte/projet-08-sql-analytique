@@ -43,6 +43,35 @@ flowchart TD
 | Q15 | Produits actifs jamais commandés (stock dormant) ? | sous-requête corrélée `NOT EXISTS` | [05](queries/05_sql_avance.sql) |
 | Q16 | Part de chaque ligne dans le total d'une commande ? | `SUM() OVER (PARTITION BY)` | [05](queries/05_sql_avance.sql) |
 
+## 🧭 Méthodologie : la démarche, étape par étape
+
+**1. Partir de la question métier, pas de la technique.** Chaque requête commence par la question qu'un
+responsable poserait (« quels clients ne reviennent pas ? »), puis la technique SQL qui y répond le plus simplement.
+L'index ci-dessus se lit dans ce sens : question → technique → fichier.
+
+**2. Fixer la définition avant le calcul.** « Chiffre d'affaires » a deux sens ici. Les requêtes de revenus dans le
+temps (Q1, Q5, Q7, Q8) partent de la table `payment` : le CA **encaissé**, qui exclut les commandes annulées ou en
+attente. Les répartitions par produit et par catégorie (Q2, Q3, Q6) partent des lignes de commande : le CA
+**commandé**. Les deux sont légitimes, à condition de dire laquelle on lit : la règle est écrite en tête du fichier 01.
+
+**3. Monter en difficulté par thème.** Fondamentaux (agrégats, jointures), puis fonctions fenêtres (cumul,
+classement par groupe, `LAG`, moyenne glissante), puis cohortes, segmentation RFM, et enfin les cas particuliers
+(CTE récursive pour l'arborescence des catégories, `NOT EXISTS` pour le stock dormant).
+
+**4. Relire le résultat, pas seulement l'exécution.** Une requête qui tourne peut répondre à côté : les chiffres
+sont relus pour leur vraisemblance. Exemple : 0,3 % de clients « one-shot », un taux anormalement bas qui vient du
+générateur de données, et qui est signalé comme tel.
+
+**5. Mesurer avant d'optimiser.** `EXPLAIN (ANALYZE)` sur trois cas ([docs/optimisation.md](docs/optimisation.md)) :
+un index divise le temps par 10 sur un filtre sélectif, ne sert à rien sur une agrégation de toute la table (on
+pré-calculerait plutôt), et la matrice de cohortes reste acceptable à cette échelle.
+
+**6. Rejouer à chaque push.** La CI recrée la base du Projet 07 et exécute les 16 requêtes avec `ON_ERROR_STOP` :
+une requête cassée fait échouer le build.
+
+**Ce que j'ai écarté et pourquoi :** une requête unique « tout-en-un » par thème (illisible et impossible à
+vérifier), et des index sur les colonnes agrégées (ils ralentissent les écritures sans accélérer la lecture).
+
 ## 📊 Quelques résultats (vérifiés sur données réelles)
 
 **CA par catégorie** (Q3) — top 3 sur 10 :
